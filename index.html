@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tasa de vehículos sin etiqueta en capitales de provincia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: #ffffff;
+            color: #1a202c;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        h1 {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            color: #1a202c;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #4a5568;
+            max-width: 900px;
+            margin: 0 auto;
+            font-weight: 400;
+            line-height: 1.6;
+        }
+
+        #viz-wrapper {
+            position: relative;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        #tooltip {
+            position: fixed;
+            background: #ffffff;
+            color: #1a202c;
+            padding: 1.5rem 2rem;
+            border-radius: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            z-index: 1000;
+            border: 2px solid #e2e8f0;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+            min-width: 300px;
+        }
+
+        #tooltip.visible {
+            opacity: 1;
+        }
+
+        .tooltip-city {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: #1a202c;
+        }
+
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.5rem 0;
+            font-size: 1rem;
+        }
+
+        .tooltip-label {
+            color: #64748b;
+        }
+
+        .tooltip-value {
+            font-weight: 700;
+            color: #1a202c;
+        }
+
+        .tooltip-highlight {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #ef4444;
+            text-align: center;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: #ffffff;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+        }
+
+        .legend-hex {
+            width: 30px;
+            height: 30px;
+            clip-path: polygon(30% 0%, 70% 0%, 100% 50%, 70% 100%, 30% 100%, 0% 50%);
+        }
+
+        .legend-text {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #1a202c;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+
+        #loading {
+            text-align: center;
+            padding: 6rem;
+            font-size: 1.5rem;
+            color: #64748b;
+        }
+
+        @media (max-width: 768px) {
+            #container {
+                padding: 1rem;
+            }
+            header {
+                margin-bottom: 1rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+                margin-bottom: 0.5rem;
+            }
+            .subtitle {
+                font-size: 0.875rem;
+            }
+            .tooltip-city {
+                font-size: 1.125rem;
+            }
+            .tooltip-row {
+                font-size: 0.875rem;
+            }
+            .tooltip-highlight {
+                font-size: 1.5rem;
+            }
+            .legend {
+                gap: 0.5rem;
+                margin-top: 1.5rem;
+            }
+            .legend-item {
+                padding: 0.5rem 0.75rem;
+            }
+            .legend-hex {
+                width: 20px;
+                height: 20px;
+            }
+            .legend-text {
+                font-size: 0.75rem;
+            }
+            #tooltip {
+                min-width: 250px;
+                padding: 1rem 1.25rem;
+            }
+            footer {
+                font-size: 0.75rem;
+                margin-top: 1.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #container {
+                padding: 0.75rem;
+            }
+            h1 {
+                font-size: 1.25rem;
+            }
+            .subtitle {
+                font-size: 0.8rem;
+            }
+            .legend {
+                gap: 0.4rem;
+            }
+            .legend-item {
+                padding: 0.4rem 0.6rem;
+            }
+            .legend-hex {
+                width: 18px;
+                height: 18px;
+            }
+            .legend-text {
+                font-size: 0.7rem;
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading-pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading-pulse">Cargando visualización...</div>
+
+    <div id="container" style="display: none;">
+        <header>
+            <h1>Tasa de vehículos sin etiqueta en capitales de provincia</h1>
+            <p class="subtitle">Los datos corresponden al límite municipal de cada capital de provincia</p>
+        </header>
+
+        <div id="viz-wrapper">
+            <div id="canvas-container">
+                <canvas id="canvas"></canvas>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #22c55e;"></div>
+                    <div class="legend-text">< 22%</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #84cc16;"></div>
+                    <div class="legend-text">22-25%</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #eab308;"></div>
+                    <div class="legend-text">25-28%</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #f59e0b;"></div>
+                    <div class="legend-text">28-31%</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #dc2626;"></div>
+                    <div class="legend-text">31-36%</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-hex" style="background: #991b1b;"></div>
+                    <div class="legend-text">> 36%</div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            Datos: DGT • Visualización: Newtral.es
+        </footer>
+    </div>
+
+    <div id="tooltip">
+        <div class="tooltip-city"></div>
+        <div class="tooltip-row">
+            <span class="tooltip-label">Total vehículos:</span>
+            <span class="tooltip-value" id="tt-total"></span>
+        </div>
+        <div class="tooltip-row">
+            <span class="tooltip-label">Sin distintivo:</span>
+            <span class="tooltip-value" id="tt-sin"></span>
+        </div>
+        <div class="tooltip-highlight"></div>
+    </div>
+
+    <script>
+        const DATA = [
+            {"provincia":"MELILLA","total":73348,"sin":28895,"porc":39.39},
+            {"provincia":"OURENSE","total":73924,"sin":26479,"porc":35.82},
+            {"provincia":"SORIA","total":30976,"sin":10164,"porc":32.81},
+            {"provincia":"ZAMORA","total":42896,"sin":14019,"porc":32.68},
+            {"provincia":"PONTEVEDRA","total":60711,"sin":19572,"porc":32.24},
+            {"provincia":"TERUEL","total":31406,"sin":10120,"porc":32.22},
+            {"provincia":"SEGOVIA","total":36607,"sin":11708,"porc":31.98},
+            {"provincia":"LEON","total":78944,"sin":25132,"porc":31.84},
+            {"provincia":"GRANADA","total":175272,"sin":55519,"porc":31.68},
+            {"provincia":"PALENCIA","total":50901,"sin":15923,"porc":31.28},
+            {"provincia":"CUENCA","total":41757,"sin":13043,"porc":31.24},
+            {"provincia":"ALBACETE","total":130524,"sin":40753,"porc":31.22},
+            {"provincia":"LUGO","total":74363,"sin":22966,"porc":30.88},
+            {"provincia":"AVILA","total":43565,"sin":13288,"porc":30.5},
+            {"provincia":"SALAMANCA","total":79764,"sin":23713,"porc":29.73},
+            {"provincia":"CEUTA","total":67480,"sin":19789,"porc":29.33},
+            {"provincia":"TENERIFE","total":181937,"sin":53000,"porc":29.13},
+            {"provincia":"CACERES","total":76307,"sin":22020,"porc":28.86},
+            {"provincia":"HUESCA","total":36700,"sin":10287,"porc":28.03},
+            {"provincia":"A_CORUÑA","total":142887,"sin":38141,"porc":26.69},
+            {"provincia":"BADAJOZ","total":119286,"sin":31877,"porc":26.72},
+            {"provincia":"BURGOS","total":111507,"sin":29691,"porc":26.63},
+            {"provincia":"LLEIDA","total":95717,"sin":25477,"porc":26.62},
+            {"provincia":"JAEN","total":84154,"sin":22371,"porc":26.58},
+            {"provincia":"ALMERIA","total":136813,"sin":36346,"porc":26.57},
+            {"provincia":"CANTABRIA","total":118087,"sin":31004,"porc":26.26},
+            {"provincia":"CASTELLON","total":130921,"sin":34286,"porc":26.19},
+            {"provincia":"BALEARES","total":363840,"sin":95172,"porc":26.16},
+            {"provincia":"BIZKAIA","total":187806,"sin":49056,"porc":26.12},
+            {"provincia":"GUADALAJARA","total":62448,"sin":16273,"porc":26.06},
+            {"provincia":"LA_RIOJA","total":97049,"sin":25197,"porc":25.96},
+            {"provincia":"VALLADOLID","total":183617,"sin":47218,"porc":25.72},
+            {"provincia":"CORDOBA","total":231360,"sin":59366,"porc":25.66},
+            {"provincia":"CIUDAD_REAL","total":50553,"sin":12961,"porc":25.64},
+            {"provincia":"ASTURIAS","total":136143,"sin":34802,"porc":25.56},
+            {"provincia":"MALAGA","total":440275,"sin":111082,"porc":25.23},
+            {"provincia":"SEVILLA","total":480807,"sin":121094,"porc":25.19},
+            {"provincia":"ALAVA","total":157017,"sin":39494,"porc":25.15},
+            {"provincia":"VALENCIA","total":504415,"sin":125752,"porc":24.93},
+            {"provincia":"MURCIA","total":361239,"sin":89289,"porc":24.72},
+            {"provincia":"NAVARRA","total":131654,"sin":32304,"porc":24.54},
+            {"provincia":"HUELVA","total":99604,"sin":23992,"porc":24.09},
+            {"provincia":"BARCELONA","total":916364,"sin":220011,"porc":24.01},
+            {"provincia":"TARRAGONA","total":95926,"sin":22930,"porc":23.9},
+            {"provincia":"LAS_PALMAS","total":282897,"sin":66492,"porc":23.5},
+            {"provincia":"ALICANTE","total":244757,"sin":56910,"porc":23.25},
+            {"provincia":"ZARAGOZA","total":385240,"sin":89419,"porc":23.21},
+            {"provincia":"TOLEDO","total":64032,"sin":14753,"porc":23.04},
+            {"provincia":"GUIPUZKOA","total":121603,"sin":26435,"porc":21.74},
+            {"provincia":"MADRID","total":2022356,"sin":427493,"porc":21.14},
+            {"provincia":"CADIZ","total":66998,"sin":14107,"porc":21.06},
+            {"provincia":"GIRONA","total":72828,"sin":14536,"porc":19.96}
+        ];
+
+        // Proper province name mapping
+        const PROVINCE_NAMES = {
+            'A_CORUÑA': 'A Coruña',
+            'ALAVA': 'Álava',
+            'ALBACETE': 'Albacete',
+            'ALICANTE': 'Alicante',
+            'ALMERIA': 'Almería',
+            'ASTURIAS': 'Asturias',
+            'AVILA': 'Ávila',
+            'BADAJOZ': 'Badajoz',
+            'BALEARES': 'Baleares',
+            'BARCELONA': 'Barcelona',
+            'BIZKAIA': 'Bizkaia',
+            'BURGOS': 'Burgos',
+            'CACERES': 'Cáceres',
+            'CADIZ': 'Cádiz',
+            'CANTABRIA': 'Cantabria',
+            'CASTELLON': 'Castellón',
+            'CEUTA': 'Ceuta',
+            'CIUDAD_REAL': 'Ciudad Real',
+            'CORDOBA': 'Córdoba',
+            'CUENCA': 'Cuenca',
+            'GIRONA': 'Girona',
+            'GRANADA': 'Granada',
+            'GUADALAJARA': 'Guadalajara',
+            'GUIPUZKOA': 'Gipuzkoa',
+            'HUELVA': 'Huelva',
+            'HUESCA': 'Huesca',
+            'JAEN': 'Jaén',
+            'LA_RIOJA': 'La Rioja',
+            'LAS_PALMAS': 'Las Palmas',
+            'LEON': 'León',
+            'LLEIDA': 'Lleida',
+            'LUGO': 'Lugo',
+            'MADRID': 'Madrid',
+            'MALAGA': 'Málaga',
+            'MELILLA': 'Melilla',
+            'MURCIA': 'Murcia',
+            'NAVARRA': 'Navarra',
+            'OURENSE': 'Ourense',
+            'PALENCIA': 'Palencia',
+            'PONTEVEDRA': 'Pontevedra',
+            'SALAMANCA': 'Salamanca',
+            'SEGOVIA': 'Segovia',
+            'SEVILLA': 'Sevilla',
+            'SORIA': 'Soria',
+            'TARRAGONA': 'Tarragona',
+            'TENERIFE': 'Tenerife',
+            'TERUEL': 'Teruel',
+            'TOLEDO': 'Toledo',
+            'VALENCIA': 'Valencia',
+            'VALLADOLID': 'Valladolid',
+            'ZAMORA': 'Zamora',
+            'ZARAGOZA': 'Zaragoza'
+        };
+
+        function getProperName(provincia) {
+            return PROVINCE_NAMES[provincia] || provincia;
+        }
+
+        function getShortName(provincia) {
+            const proper = getProperName(provincia);
+            // For 3-letter abbreviations
+            if (proper.length <= 3) return proper;
+            // Split by space and take first letters
+            const parts = proper.split(' ');
+            if (parts.length > 1) {
+                return parts.map(p => p[0]).join('');
+            }
+            return proper.substring(0, 3).toUpperCase();
+        }
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+
+        let hexagons = [];
+        let hexSize = window.innerWidth < 768 ? 35 : (window.innerWidth < 480 ? 28 : 50);
+        let hexWidth, hexHeight;
+
+        function getColor(percentage) {
+            // More vibrant, modern color palette
+            if (percentage >= 36) return '#991b1b'; // Deep red
+            if (percentage >= 31) return '#dc2626'; // Bright red
+            if (percentage >= 28) return '#f59e0b'; // Amber
+            if (percentage >= 25) return '#eab308'; // Yellow
+            if (percentage >= 22) return '#84cc16'; // Lime
+            return '#22c55e'; // Vibrant green
+        }
+
+        function formatNumber(num) {
+            return num.toLocaleString('es-ES');
+        }
+
+        function drawHexagon(x, y, size, color, label, data) {
+            const angles = [0, 60, 120, 180, 240, 300];
+            
+            ctx.beginPath();
+            angles.forEach((angle, i) => {
+                const rad = (angle * Math.PI) / 180;
+                const hx = x + size * Math.cos(rad);
+                const hy = y + size * Math.sin(rad);
+                if (i === 0) ctx.moveTo(hx, hy);
+                else ctx.lineTo(hx, hy);
+            });
+            ctx.closePath();
+
+            // Subtle gradient from top to bottom
+            const gradient = ctx.createLinearGradient(x, y - size, x, y + size);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(1, adjustColor(color, -15));
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Clean white border
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // Subtle inner shadow effect
+            ctx.save();
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            // Label with better hierarchy
+            if (size > 30) {
+                ctx.save();
+                
+                // City name - bold and prominent
+                ctx.font = `700 ${Math.max(11, size / 4.5)}px Helvetica, Arial, sans-serif`;
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+                ctx.shadowBlur = 3;
+                ctx.shadowOffsetY = 1;
+                ctx.fillText(label, x, y - size / 5);
+
+                // Percentage - lighter weight, smaller
+                ctx.font = `500 ${Math.max(9, size / 5.5)}px Helvetica, Arial, sans-serif`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.shadowBlur = 2;
+                ctx.fillText(data.porc.toFixed(1).replace('.', ',') + '%', x, y + size / 5);
+                
+                ctx.restore();
+            }
+        }
+
+        function adjustColor(color, amount) {
+            const num = parseInt(color.replace('#', ''), 16);
+            const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+            const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
+            const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
+            return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+        }
+
+        function createHexagonalLayout(cities) {
+            // Sort by percentage for visual impact
+            cities.sort((a, b) => b.porc - a.porc);
+
+            // Better grid calculation for more balanced layout
+            const cols = Math.ceil(Math.sqrt(cities.length * 1.5));
+            const rows = Math.ceil(cities.length / cols);
+
+            hexWidth = hexSize * 2;
+            hexHeight = hexSize * Math.sqrt(3);
+
+            // Much more spacing
+            const horizontalSpacing = hexWidth * 0.85;
+            const verticalSpacing = hexHeight * 1.05;
+
+            const canvasWidth = cols * horizontalSpacing + hexWidth * 0.5;
+            const canvasHeight = rows * verticalSpacing + hexHeight * 0.5;
+
+            canvas.width = canvasWidth * window.devicePixelRatio;
+            canvas.height = canvasHeight * window.devicePixelRatio;
+            canvas.style.width = canvasWidth + 'px';
+            canvas.style.height = canvasHeight + 'px';
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+            // Pure white background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            hexagons = [];
+            let cityIndex = 0;
+
+            for (let row = 0; row < rows && cityIndex < cities.length; row++) {
+                const offset = (row % 2) * (horizontalSpacing / 2);
+                for (let col = 0; col < cols && cityIndex < cities.length; col++) {
+                    const city = cities[cityIndex];
+                    const x = col * horizontalSpacing + hexWidth / 2 + offset;
+                    const y = row * verticalSpacing + hexHeight / 2;
+
+                    // More balanced scale based on total cars
+                    const minSize = hexSize * 0.75;
+                    const maxSize = hexSize * 1.1;
+                    const logScale = Math.log(city.total) / Math.log(2022356);
+                    const scaledSize = minSize + (maxSize - minSize) * logScale;
+
+                    const color = getColor(city.porc);
+                    const shortName = getShortName(city.provincia);
+                    
+                    drawHexagon(x, y, scaledSize, color, shortName, city);
+
+                    hexagons.push({
+                        x, y,
+                        size: scaledSize,
+                        city
+                    });
+
+                    cityIndex++;
+                }
+            }
+        }
+
+        function isPointInHexagon(px, py, hex) {
+            const dx = Math.abs(px - hex.x);
+            const dy = Math.abs(py - hex.y);
+            return dx < hex.size && dy < hex.size * 0.866;
+        }
+
+        function handleMouseMove(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (canvas.width / rect.width) / window.devicePixelRatio;
+            const y = (e.clientY - rect.top) * (canvas.height / rect.height) / window.devicePixelRatio;
+
+            let hoveredCity = null;
+            hexagons.forEach(hex => {
+                if (isPointInHexagon(x, y, hex)) {
+                    hoveredCity = hex;
+                }
+            });
+
+            if (hoveredCity) {
+                const city = hoveredCity.city;
+                tooltip.querySelector('.tooltip-city').textContent = getProperName(city.provincia);
+                document.getElementById('tt-total').textContent = formatNumber(city.total);
+                document.getElementById('tt-sin').textContent = formatNumber(city.sin);
+                tooltip.querySelector('.tooltip-highlight').textContent = city.porc.toFixed(1).replace('.', ',') + '%';
+                
+                tooltip.classList.add('visible');
+                tooltip.style.left = (e.clientX + 20) + 'px';
+                tooltip.style.top = (e.clientY - 100) + 'px';
+                canvas.style.cursor = 'pointer';
+            } else {
+                tooltip.classList.remove('visible');
+                canvas.style.cursor = 'default';
+            }
+        }
+
+        async function init() {
+            const cities = DATA;
+
+            createHexagonalLayout(cities);
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('container').style.display = 'block';
+
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseleave', () => {
+                tooltip.classList.remove('visible');
+            });
+
+            window.addEventListener('resize', () => {
+                hexSize = window.innerWidth < 768 ? 35 : (window.innerWidth < 480 ? 28 : 50);
+                createHexagonalLayout(cities);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
